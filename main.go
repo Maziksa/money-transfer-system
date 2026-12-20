@@ -9,6 +9,7 @@ type User struct {
 	ID      string
 	Name    string
 	Balance float64
+	mu      sync.Mutex
 }
 
 type Transaction struct {
@@ -34,10 +35,14 @@ func (ps *PaymentSystem) AddTransaction(tx Transaction) {
 }
 
 func (u *User) Deposit(amount float64) {
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	u.Balance += amount
 }
 
 func (u *User) Withdraw(amount float64) error {
+	u.mu.Lock()
+	defer u.mu.Unlock()
 	if u.Balance >= amount {
 		u.Balance -= amount
 		return nil
@@ -87,8 +92,8 @@ func main() {
 	user1 := &User{ID: "1", Name: "user1", Balance: 1000}
 	user2 := &User{ID: "2", Name: "user2", Balance: 500}
 
-	fmt.Println(*user1)
-	fmt.Println(*user2)
+	fmt.Println(user1)
+	fmt.Println(user2)
 
 	ps.AddUser(user1)
 	ps.AddUser(user2)
@@ -118,5 +123,5 @@ func main() {
 
 	fmt.Println("Итого")
 	fmt.Printf("У первого пользователя должно получиться 850, а получилось %f\n", ps.Users["1"].Balance)
-	fmt.Printf("У второго пользователя должно получиться 650, а получилось %f", ps.Users["2"].Balance)
+	fmt.Printf("У второго пользователя должно получиться 650, а получилось %f\n", ps.Users["2"].Balance)
 }
