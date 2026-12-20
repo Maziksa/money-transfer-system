@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"sync"
 )
 
 type User struct {
@@ -64,6 +65,19 @@ func (ps *PaymentSystem) ProcessingTransactions(tx Transaction) error {
 	return nil
 }
 
+func (ps *PaymentSystem) Worker(ch <-chan Transaction, wg *sync.WaitGroup) {
+	defer wg.Done()
+	for tx := range ch {
+		err := ps.ProcessingTransactions(tx)
+
+		if err != nil {
+			fmt.Println(err)
+			continue
+		}
+		fmt.Println("Транзакция прошла успешно")
+	}
+}
+
 func main() {
 	ps := &PaymentSystem{Users: make(map[string]*User)}
 
@@ -86,22 +100,23 @@ func main() {
 	ps.AddTransaction(Transaction{FromID: "2", ToID: "1", Amount: 50})
 	ps.AddTransaction(Transaction{FromID: "1", ToID: "2", Amount: 5000})
 
-	fmt.Println(*user1)
-	fmt.Println(*user2)
+	ch := make(chan Transaction, len(ps.TransactionQueue))
 
-	for _, tx := range ps.TransactionQueue {
-		err := ps.ProcessingTransactions(tx)
-		if err != nil {
-			fmt.Println(err)
-			continue
-		}
-		fmt.Println("Транзакция прошла успешно")
+	var wg sync.WaitGroup
+
+	for range 3 {
+		wg.Add(1)
+		go ps.Worker(ch, &wg)
 	}
 
-	fmt.Println("Итого")
-	fmt.Println("У первого пользователя должно получиться 850")
-	fmt.Println("У второго пользователя должно получиться 650")
+	for _, tx := range ps.TransactionQueue {
+		ch <- tx
+	}
 
-	fmt.Println(*user1)
-	fmt.Println(*user2)
+	close(ch)
+	wg.Wait()
+
+	fmt.Println("Итого")
+	fmt.Printf("У первого пользователя должно получиться 850, а получилось %f\n", ps.Users["1"].Balance)
+	fmt.Printf("У второго пользователя должно получиться 650, а получилось %f", ps.Users["2"].Balance)
 }
