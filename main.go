@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"errors"
 )
 
 type User struct {
@@ -32,27 +33,33 @@ func (ps *PaymentSystem) AddTransaction(tx Transaction) {
 	ps.TransactionQueue = append(ps.TransactionQueue, tx)
 }
 
-func (u *User) Deposit(amount float64) {
+func (u *User) Deposit(amount float64) error{
+	if amount <= 0 {
+		return errors.New("invalid amount")
+	}
 	u.Balance += amount
+	return nil
 }
 
 func (u *User) Withdraw(amount float64) error {
-	if u.Balance >= amount {
+	if amount <= 0 {
+		return errors.New("invalid amount")
+	} else if u.Balance >= amount {
 		u.Balance -= amount
 		return nil
 	}
-	return fmt.Errorf("user doesn't have enough money")
+	return errors.New("user doesn't have enough money")
 }
 
 func (ps *PaymentSystem) ProcessingTransactions(tx Transaction) error {
 	toUser, ok := ps.Users[tx.ToID]
 	if !ok {
-		return fmt.Errorf("user ToID not found")
+		return errors.New("user ToID not found")
 	}
 
 	fromUser, ok := ps.Users[tx.FromID]
 	if !ok {
-		return fmt.Errorf("user FromID not found")
+		return errors.New("user FromID not found")
 	}
 
 	err := fromUser.Withdraw(tx.Amount)
@@ -60,8 +67,7 @@ func (ps *PaymentSystem) ProcessingTransactions(tx Transaction) error {
 		return err
 	}
 
-	toUser.Deposit(tx.Amount)
-	return nil
+	return toUser.Deposit(tx.Amount)
 }
 
 func main() {
@@ -81,10 +87,13 @@ func main() {
 
 	fmt.Println("Перевожу с UserID: 1 на UserID: 2 сумму в размере 200")
 	fmt.Println("Перевожу с UserID: 2 на UserID: 1 сумму в размере 50")
+	fmt.Println("Пробую перевести с UserID: 1 на UserID: 2 сумму в размере 5000")
+	fmt.Println("Пробую перевести с UserID: 1 на UserID: 2 сумму в размере -400")
 
 	ps.AddTransaction(Transaction{FromID: "1", ToID: "2", Amount: 200})
 	ps.AddTransaction(Transaction{FromID: "2", ToID: "1", Amount: 50})
 	ps.AddTransaction(Transaction{FromID: "1", ToID: "2", Amount: 5000})
+	ps.AddTransaction(Transaction{FromID: "1", ToID: "2", Amount: -400})
 
 	fmt.Println(*user1)
 	fmt.Println(*user2)
